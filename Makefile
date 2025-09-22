@@ -11,10 +11,10 @@ install: ## Install dependencies with Poetry
 	poetry install
 
 dev: ## Run development server
-	poetry run python manage.py run --reload
+	poetry run python manage.py runserver --reload
 
 run: ## Run production server
-	poetry run python manage.py run --no-reload
+	poetry run python manage.py runserver
 
 test: ## Run tests
 	poetry run python manage.py test
@@ -31,17 +31,23 @@ lint: ## Lint code with flake8
 clean: ## Clean up temporary files
 	poetry run python manage.py clean
 
-db-upgrade: ## Run database migrations
-	poetry run python manage.py db-upgrade
+migrate: ## Run database migrations
+	poetry run python manage.py migrate
 
-db-downgrade: ## Rollback database migrations
-	poetry run python manage.py db-downgrade
+migrate-rollback: ## Rollback database migrations
+	poetry run python manage.py migrate-rollback
 
-db-revision: ## Create new database migration (usage: make db-revision MESSAGE="your message")
-	poetry run python manage.py db-revision "$(MESSAGE)" --autogenerate
+makemigrations: ## Create new database migration (usage: make makemigrations MESSAGE="your message")
+	poetry run python manage.py makemigrations "$(MESSAGE)" --autogenerate
 
-db-history: ## Show migration history
-	poetry run python manage.py db-history
+migrate-history: ## Show migration history
+	poetry run python manage.py migrate-history
+
+shell: ## Start Python shell with app context
+	poetry run python manage.py shell
+
+check: ## Check for common problems
+	poetry run python manage.py check
 
 # Docker commands (if needed)
 docker-build: ## Build Docker image
@@ -51,5 +57,5 @@ docker-run: ## Run Docker container
 	docker run -p 8000:8000 fine-tune-gateway
 
 # Setup commands
-setup: install db-upgrade ## Initial setup (install deps and run migrations)
+setup: install migrate ## Initial setup (install deps and run migrations)
 	@echo "Setup complete! Run 'make dev' to start the development server."

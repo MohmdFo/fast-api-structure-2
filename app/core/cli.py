@@ -114,53 +114,130 @@ def clean_files():
     print("Cleanup complete!")
 
 
+def start_shell():
+    """Start Python shell with app context (Django-style)."""
+    print("Starting Python shell with app context...")
+    print("Available: app, settings, db, User, FineTuneJob, Tag")
+    
+    # Import app modules for shell context
+    import code
+    from app.core.config import settings
+    from app.db.session import SessionLocal
+    from app.models.user import User
+    from app.models.fine_tune_job import FineTuneJob
+    from app.models.tag import Tag
+    
+    # Create shell context
+    shell_context = {
+        'app': __import__('app'),
+        'settings': settings,
+        'db': SessionLocal(),
+        'User': User,
+        'FineTuneJob': FineTuneJob,
+        'Tag': Tag,
+    }
+    
+    # Start interactive shell
+    code.interact(local=shell_context)
+
+
+def check_system():
+    """Check for common problems (Django-style)."""
+    print("Checking system for common problems...")
+    
+    issues = []
+    
+    # Check Python version
+    if sys.version_info < (3, 9):
+        issues.append("Python version should be 3.9 or higher")
+    
+    # Check if .env file exists
+    if not os.path.exists(".env"):
+        issues.append("No .env file found. Copy env.example to .env and configure it.")
+    
+    # Check if database is accessible
+    try:
+        from app.core.config import get_database_url
+        from sqlalchemy import create_engine
+        engine = create_engine(get_database_url())
+        with engine.connect() as conn:
+            conn.execute("SELECT 1")
+    except Exception as e:
+        issues.append(f"Database connection failed: {e}")
+    
+    # Check if migrations are up to date
+    try:
+        result = subprocess.run(["alembic", "current"], capture_output=True, text=True)
+        if result.returncode != 0:
+            issues.append("Alembic not properly configured")
+    except Exception as e:
+        issues.append(f"Could not check migration status: {e}")
+    
+    if issues:
+        print("❌ Issues found:")
+        for issue in issues:
+            print(f"  - {issue}")
+    else:
+        print("✅ No issues found. System looks good!")
+
+
+def collect_static():
+    """Collect static files (placeholder for Django-style command)."""
+    print("Collecting static files...")
+    print("Note: This is a placeholder command. FastAPI doesn't have static file collection like Django.")
+    print("For static files, serve them directly with FastAPI's StaticFiles or use a reverse proxy like Nginx.")
+
+
 def main():
     """Main CLI entry point."""
     parser = argparse.ArgumentParser(description="Fine Tune Gateway CLI")
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
     
-    # Run server command
-    run_parser = subparsers.add_parser("run", help="Run the FastAPI development server")
-    run_parser.add_argument("--host", default="0.0.0.0", help="Host to bind to")
-    run_parser.add_argument("--port", type=int, default=8000, help="Port to bind to")
-    run_parser.add_argument("--reload", action="store_true", help="Enable auto-reload")
-    run_parser.add_argument("--log-level", default="info", help="Log level")
+    # Run server command (Django: runserver)
+    runserver_parser = subparsers.add_parser("runserver", help="Run the FastAPI development server")
+    runserver_parser.add_argument("--host", default="0.0.0.0", help="Host to bind to")
+    runserver_parser.add_argument("--port", type=int, default=8000, help="Port to bind to")
+    runserver_parser.add_argument("--reload", action="store_true", help="Enable auto-reload")
+    runserver_parser.add_argument("--log-level", default="info", help="Log level")
     
-    # Test command
+    # Test command (Django: test)
     test_parser = subparsers.add_parser("test", help="Run tests")
     test_parser.add_argument("--coverage", action="store_true", help="Run tests with coverage")
     test_parser.add_argument("--verbose", action="store_true", help="Verbose output")
     test_parser.add_argument("--file", help="Run specific test file")
     
-    # Database commands
-    subparsers.add_parser("db-upgrade", help="Run database migrations")
-    subparsers.add_parser("db-downgrade", help="Rollback database migrations")
-    subparsers.add_parser("db-history", help="Show migration history")
+    # Database commands (Django: migrate, makemigrations)
+    subparsers.add_parser("migrate", help="Run database migrations")
+    subparsers.add_parser("migrate-rollback", help="Rollback database migrations")
+    subparsers.add_parser("migrate-history", help="Show migration history")
     
-    # DB revision command
-    revision_parser = subparsers.add_parser("db-revision", help="Create a new database migration")
-    revision_parser.add_argument("message", help="Migration message")
-    revision_parser.add_argument("--autogenerate", action="store_true", help="Auto-generate migration")
+    # DB revision command (Django: makemigrations)
+    makemigrations_parser = subparsers.add_parser("makemigrations", help="Create a new database migration")
+    makemigrations_parser.add_argument("message", help="Migration message")
+    makemigrations_parser.add_argument("--autogenerate", action="store_true", help="Auto-generate migration")
     
-    # Other commands
+    # Other commands (Django-style)
     subparsers.add_parser("install", help="Install dependencies")
     subparsers.add_parser("format", help="Format code with black")
     subparsers.add_parser("lint", help="Lint code with flake8")
     subparsers.add_parser("clean", help="Clean up temporary files")
+    subparsers.add_parser("shell", help="Start Python shell with app context")
+    subparsers.add_parser("check", help="Check for common problems")
+    subparsers.add_parser("collectstatic", help="Collect static files (placeholder)")
     
     args = parser.parse_args()
     
-    if args.command == "run":
+    if args.command == "runserver":
         run_server(args.host, args.port, args.reload, args.log_level)
     elif args.command == "test":
         run_tests(args.coverage, args.verbose, args.file)
-    elif args.command == "db-upgrade":
+    elif args.command == "migrate":
         db_upgrade()
-    elif args.command == "db-downgrade":
+    elif args.command == "migrate-rollback":
         db_downgrade()
-    elif args.command == "db-revision":
+    elif args.command == "makemigrations":
         db_revision(args.message, args.autogenerate)
-    elif args.command == "db-history":
+    elif args.command == "migrate-history":
         db_history()
     elif args.command == "install":
         install_deps()
@@ -170,6 +247,12 @@ def main():
         lint_code()
     elif args.command == "clean":
         clean_files()
+    elif args.command == "shell":
+        start_shell()
+    elif args.command == "check":
+        check_system()
+    elif args.command == "collectstatic":
+        collect_static()
     else:
         parser.print_help()
 
