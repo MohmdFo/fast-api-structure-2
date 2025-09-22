@@ -2,25 +2,16 @@
 Core CLI commands for the FastAPI application.
 """
 
-import typer
-from typing import Optional
 import subprocess
 import sys
 import os
+import argparse
 from pathlib import Path
 
-cli = typer.Typer(help="Core CLI commands for Fine Tune Gateway")
 
-
-@cli.command()
-def run(
-    host: str = typer.Option("0.0.0.0", help="Host to bind to"),
-    port: int = typer.Option(8000, help="Port to bind to"),
-    reload: bool = typer.Option(True, help="Enable auto-reload"),
-    log_level: str = typer.Option("info", help="Log level")
-):
+def run_server(host="0.0.0.0", port=8000, reload=True, log_level="info"):
     """Run the FastAPI development server."""
-    typer.echo(f"Starting FastAPI server on {host}:{port}")
+    print(f"Starting FastAPI server on {host}:{port}")
     cmd = [
         "uvicorn", 
         "app.main:app", 
@@ -34,12 +25,7 @@ def run(
     subprocess.run(cmd)
 
 
-@cli.command()
-def test(
-    coverage: bool = typer.Option(False, help="Run tests with coverage"),
-    verbose: bool = typer.Option(False, help="Verbose output"),
-    file: Optional[str] = typer.Option(None, help="Run specific test file")
-):
+def run_tests(coverage=False, verbose=False, file=None):
     """Run tests."""
     cmd = ["pytest"]
     
@@ -52,29 +38,23 @@ def test(
     if file:
         cmd.append(file)
     
-    typer.echo(f"Running tests: {' '.join(cmd)}")
+    print(f"Running tests: {' '.join(cmd)}")
     subprocess.run(cmd)
 
 
-@cli.command()
 def db_upgrade():
     """Run database migrations."""
-    typer.echo("Running database migrations...")
+    print("Running database migrations...")
     subprocess.run(["alembic", "upgrade", "head"])
 
 
-@cli.command()
 def db_downgrade():
     """Rollback database migrations."""
-    typer.echo("Rolling back database migrations...")
+    print("Rolling back database migrations...")
     subprocess.run(["alembic", "downgrade", "-1"])
 
 
-@cli.command()
-def db_revision(
-    message: str = typer.Argument(..., help="Migration message"),
-    autogenerate: bool = typer.Option(True, help="Auto-generate migration")
-):
+def db_revision(message, autogenerate=True):
     """Create a new database migration."""
     cmd = ["alembic", "revision"]
     
@@ -83,49 +63,44 @@ def db_revision(
     else:
         cmd.extend(["-m", message])
     
-    typer.echo(f"Creating migration: {' '.join(cmd)}")
+    print(f"Creating migration: {' '.join(cmd)}")
     subprocess.run(cmd)
 
 
-@cli.command()
 def db_history():
     """Show migration history."""
-    typer.echo("Migration history:")
+    print("Migration history:")
     subprocess.run(["alembic", "history"])
 
 
-@cli.command()
-def install():
+def install_deps():
     """Install dependencies."""
-    typer.echo("Installing dependencies...")
+    print("Installing dependencies...")
     subprocess.run([sys.executable, "-m", "pip", "install", "-r", "requirements.txt"])
 
 
-@cli.command()
 def format_code():
     """Format code with black."""
-    typer.echo("Formatting code...")
+    print("Formatting code...")
     subprocess.run(["black", "app", "tests", "manage.py", "run.py"])
 
 
-@cli.command()
-def lint():
+def lint_code():
     """Lint code with flake8."""
-    typer.echo("Linting code...")
+    print("Linting code...")
     subprocess.run(["flake8", "app", "tests", "manage.py", "run.py"])
 
 
-@cli.command()
-def clean():
+def clean_files():
     """Clean up temporary files."""
-    typer.echo("Cleaning up...")
+    print("Cleaning up...")
     
     # Remove __pycache__ directories
     for root, dirs, files in os.walk("."):
         for dir_name in dirs:
             if dir_name == "__pycache__":
                 pycache_path = os.path.join(root, dir_name)
-                typer.echo(f"Removing {pycache_path}")
+                print(f"Removing {pycache_path}")
                 subprocess.run(["rm", "-rf", pycache_path])
     
     # Remove .pyc files
@@ -134,10 +109,70 @@ def clean():
     # Remove test database
     if os.path.exists("test.db"):
         os.remove("test.db")
-        typer.echo("Removed test.db")
+        print("Removed test.db")
     
-    typer.echo("Cleanup complete!")
+    print("Cleanup complete!")
 
 
-if __name__ == "__main__":
-    cli()
+def main():
+    """Main CLI entry point."""
+    parser = argparse.ArgumentParser(description="Fine Tune Gateway CLI")
+    subparsers = parser.add_subparsers(dest="command", help="Available commands")
+    
+    # Run server command
+    run_parser = subparsers.add_parser("run", help="Run the FastAPI development server")
+    run_parser.add_argument("--host", default="0.0.0.0", help="Host to bind to")
+    run_parser.add_argument("--port", type=int, default=8000, help="Port to bind to")
+    run_parser.add_argument("--reload", action="store_true", help="Enable auto-reload")
+    run_parser.add_argument("--log-level", default="info", help="Log level")
+    
+    # Test command
+    test_parser = subparsers.add_parser("test", help="Run tests")
+    test_parser.add_argument("--coverage", action="store_true", help="Run tests with coverage")
+    test_parser.add_argument("--verbose", action="store_true", help="Verbose output")
+    test_parser.add_argument("--file", help="Run specific test file")
+    
+    # Database commands
+    subparsers.add_parser("db-upgrade", help="Run database migrations")
+    subparsers.add_parser("db-downgrade", help="Rollback database migrations")
+    subparsers.add_parser("db-history", help="Show migration history")
+    
+    # DB revision command
+    revision_parser = subparsers.add_parser("db-revision", help="Create a new database migration")
+    revision_parser.add_argument("message", help="Migration message")
+    revision_parser.add_argument("--autogenerate", action="store_true", help="Auto-generate migration")
+    
+    # Other commands
+    subparsers.add_parser("install", help="Install dependencies")
+    subparsers.add_parser("format", help="Format code with black")
+    subparsers.add_parser("lint", help="Lint code with flake8")
+    subparsers.add_parser("clean", help="Clean up temporary files")
+    
+    args = parser.parse_args()
+    
+    if args.command == "run":
+        run_server(args.host, args.port, args.reload, args.log_level)
+    elif args.command == "test":
+        run_tests(args.coverage, args.verbose, args.file)
+    elif args.command == "db-upgrade":
+        db_upgrade()
+    elif args.command == "db-downgrade":
+        db_downgrade()
+    elif args.command == "db-revision":
+        db_revision(args.message, args.autogenerate)
+    elif args.command == "db-history":
+        db_history()
+    elif args.command == "install":
+        install_deps()
+    elif args.command == "format":
+        format_code()
+    elif args.command == "lint":
+        lint_code()
+    elif args.command == "clean":
+        clean_files()
+    else:
+        parser.print_help()
+
+
+# For compatibility with typer
+cli = type('CLI', (), {'main': main})()
